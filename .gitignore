@@ -1,0 +1,18 @@
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+.idea/
+*.iml
+.DS_Store
+
+# Backend
+backend/node_modules/
+backend/.next/
+backend/next-env.d.ts
+backend/.env*
+!backend/.env.example
+.vercel
