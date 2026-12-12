@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Psychology
@@ -31,13 +33,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -45,6 +54,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.jarvis.app.BuildConfig
 import com.jarvis.app.ui.chat.ChatScreen
+import com.jarvis.app.ui.chat.ChatViewModel
+import com.jarvis.app.ui.chat.HistorySheet
 import kotlinx.coroutines.launch
 
 enum class Destination(
@@ -72,6 +83,12 @@ fun JarvisApp(email: String?, onSignOut: () -> Unit) {
     val scope = rememberCoroutineScope()
     val backStack by nav.currentBackStackEntryAsState()
     val current = Destination.entries.firstOrNull { it.route == backStack?.destination?.route } ?: Destination.Chat
+
+    // Activity-scoped so the conversation survives navigation and rotation.
+    val chatVm: ChatViewModel = viewModel()
+    val chatState by chatVm.state.collectAsState()
+    var showHistory by remember { mutableStateOf(false) }
+    LaunchedEffect(email) { chatVm.bindUser(email) }
 
     ModalNavigationDrawer(
         drawerState = drawer,
@@ -105,10 +122,29 @@ fun JarvisApp(email: String?, onSignOut: () -> Unit) {
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text(current.label) },
+                    title = {
+                        Text(
+                            if (current == Destination.Chat) chatState.title else current.label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawer.open() } }) {
                             Icon(Icons.Filled.Menu, contentDescription = "Menu")
+                        }
+                    },
+                    actions = {
+                        if (current == Destination.Chat) {
+                            IconButton(onClick = {
+                                chatVm.refreshList()
+                                showHistory = true
+                            }) {
+                                Icon(Icons.Filled.History, contentDescription = "Conversation history")
+                            }
+                            IconButton(onClick = { chatVm.newChat() }) {
+                                Icon(Icons.Filled.Add, contentDescription = "New chat")
+                            }
                         }
                     },
                 )
@@ -119,13 +155,17 @@ fun JarvisApp(email: String?, onSignOut: () -> Unit) {
                 startDestination = Destination.Chat.route,
                 modifier = Modifier.padding(padding),
             ) {
-                composable(Destination.Chat.route) { ChatScreen() }
+                composable(Destination.Chat.route) { ChatScreen(chatVm) }
                 composable(Destination.Settings.route) { SettingsScreen(email, onSignOut) }
                 Destination.entries
                     .filter { it != Destination.Chat && it != Destination.Settings }
                     .forEach { d -> composable(d.route) { PlaceholderScreen(d) } }
             }
         }
+    }
+
+    if (showHistory) {
+        HistorySheet(vm = chatVm, onDismiss = { showHistory = false })
     }
 }
 
@@ -157,13 +197,18 @@ private fun PlaceholderScreen(destination: Destination) {
 @Composable
 private fun SettingsScreen(email: String?, onSignOut: () -> Unit) {
     val configured = !BuildConfig.SUPABASE_URL.contains("YOUR_PROJECT")
+    val backendConfigured = !BuildConfig.BACKEND_URL.contains("YOUR_BACKEND")
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Account", style = MaterialTheme.typography.titleMedium)
         Text(email ?: "Signed in", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))
-        Text("Backend", style = MaterialTheme.typography.titleMedium)
+        Text("Connections", style = MaterialTheme.typography.titleMedium)
         Text(
             if (configured) "Supabase configured" else "Supabase not configured (placeholder build)",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            if (backendConfigured) "Backend configured" else "Backend not configured (placeholder build)",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(24.dp))
