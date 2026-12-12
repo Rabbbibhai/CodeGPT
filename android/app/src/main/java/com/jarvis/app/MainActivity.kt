@@ -10,6 +10,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.jarvis.app.data.Graph
 import com.jarvis.app.ui.auth.AuthScreen
 import com.jarvis.app.ui.auth.AuthViewModel
 import com.jarvis.app.ui.nav.JarvisApp
@@ -18,6 +19,7 @@ import com.jarvis.app.ui.theme.JarvisTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Graph.init(applicationContext)
         setContent {
             JarvisTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
