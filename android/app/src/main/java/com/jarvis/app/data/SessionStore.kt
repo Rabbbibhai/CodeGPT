@@ -32,6 +32,13 @@ class SessionStore(context: Context) {
             prefs.edit().putString(KEY_EMAIL, value).apply()
         }
 
+    /** Access token expiry, epoch seconds. 0 means unknown (treated as expired). */
+    var expiresAt: Long
+        get() = prefs.getLong(KEY_EXPIRES, 0L)
+        set(value) {
+            prefs.edit().putLong(KEY_EXPIRES, value).apply()
+        }
+
     fun clear() {
         prefs.edit().clear().apply()
     }
@@ -40,5 +47,6 @@ class SessionStore(context: Context) {
         const val KEY_ACCESS = "access_token"
         const val KEY_REFRESH = "refresh_token"
         const val KEY_EMAIL = "email"
+        const val KEY_EXPIRES = "expires_at"
     }
 }
