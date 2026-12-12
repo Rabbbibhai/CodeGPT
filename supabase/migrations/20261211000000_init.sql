@@ -1,8 +1,9 @@
--- JARVIS initial schema. Free-tier friendly: compact binary payloads, capped sizes, minimal indexes.
+-- JARVIS initial schema (applied to Supabase project "Shuno", ref xmlqetpzsgdignobhijv).
+-- Free-tier friendly: compact binary payloads, capped sizes, minimal indexes.
 -- Writes to agent_tasks, task_events, usage_metrics and connected_accounts happen server-side
 -- with the service role key. Clients get read access only (plus delete for connected_accounts).
+-- Grants are scoped to JARVIS tables so other apps sharing this project are untouched.
 
--- ---------- helpers ----------
 create or replace function public.set_updated_at()
 returns trigger language plpgsql set search_path = '' as $$
 begin
@@ -10,7 +11,6 @@ begin
   return new;
 end $$;
 
--- ---------- tables ----------
 create table public.user_profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   display_name text check (char_length(display_name) <= 80),
@@ -157,7 +157,6 @@ create table public.usage_metrics (
   primary key (user_id, day, metric)
 );
 
--- ---------- triggers ----------
 create trigger user_settings_updated before update on public.user_settings
   for each row execute function public.set_updated_at();
 create trigger projects_updated before update on public.projects
@@ -182,7 +181,6 @@ end $$;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- ---------- server-side functions (service role only) ----------
 create or replace function public.bump_usage(p_user uuid, p_metric text, p_amount bigint default 1)
 returns void language sql security definer set search_path = '' as $$
   insert into public.usage_metrics (user_id, day, metric, value)
@@ -206,7 +204,6 @@ revoke all on function public.cleanup_old_records() from public, anon, authentic
 grant execute on function public.bump_usage(uuid, text, bigint) to service_role;
 grant execute on function public.cleanup_old_records() to service_role;
 
--- ---------- Row Level Security ----------
 alter table public.user_profiles enable row level security;
 alter table public.user_settings enable row level security;
 alter table public.projects enable row level security;
@@ -274,10 +271,11 @@ create policy events_select on public.task_events for select to authenticated
 create policy usage_select on public.usage_metrics for select to authenticated
   using (user_id = (select auth.uid()));
 
--- ---------- grants ----------
-revoke all on all tables in schema public from anon;
+-- Scoped to JARVIS tables only so other apps in this project are untouched.
+revoke all on public.user_profiles, public.user_settings, public.projects, public.conversations,
+  public.messages, public.compact_memories, public.project_memories, public.connected_accounts,
+  public.agent_tasks, public.task_events, public.usage_metrics from anon;
 
--- Read-only for clients on server-managed tables.
 revoke insert, update, delete on public.agent_tasks, public.task_events, public.usage_metrics from authenticated;
 revoke insert, update, delete on public.user_profiles from authenticated;
 grant update (display_name) on public.user_profiles to authenticated;
