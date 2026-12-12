@@ -2,7 +2,7 @@
 
 Personal AI coding and development agent for Android.
 
-> **Status: Stage 1 of 9 (foundation).** Only what is listed as "Working" below exists today. Nothing else is claimed to work.
+> **Status: Stage 2 of 9.** Only what is listed under "Verified" or "Written, untested" exists. Nothing else is claimed to work.
 
 ## Layout
 
@@ -17,8 +17,8 @@ Personal AI coding and development agent for Android.
 
 | Stage | Scope | State |
 |---|---|---|
-| 1 | App shell, 8-screen navigation, theme, Supabase email auth, DB schema + RLS, backend skeleton, APK workflow | **Written, not yet built or tested** |
-| 2 | Chat, Gemini + Groq router, streaming, history | Not started |
+| 1 | App shell, navigation, theme, Supabase auth, DB schema + RLS, backend skeleton, APK workflow | **Verified** (APK built, sign-in works, DB rows created) |
+| 2 | Chat, Gemini + Groq router, streaming, history | **Written, untested** (backend deployed and compiled; first real chat not yet run) |
 | 3 | Compact memory engine | Not started |
 | 4 | GitHub integration | Not started |
 | 5 | Agent mode + Actions engine | Not started |
@@ -26,28 +26,31 @@ Personal AI coding and development agent for Android.
 | 7 | Usage monitoring, caching, hardening | Not started |
 | 8-9 | Full test pass, release build | Not started |
 
-### Working in Stage 1 (pending first CI build)
+### Stage 2 contents
 
-- Dark JARVIS theme, drawer navigation with all 8 screens
-- Email/password sign in and sign up against Supabase Auth, session stored with `EncryptedSharedPreferences`
-- Chat screen UI (local only: replies are a "not connected" notice until Stage 2)
-- Settings screen with account info and sign out
-- Backend `GET /api/health` and `GET /api/me` (verifies the Supabase JWT, rate limited)
-- Database migration for all 11 tables, with RLS
+- `POST /api/chat`: verifies the Supabase JWT, saves messages under the user's own Row Level Security, streams the reply as server-sent events.
+- AI router: Gemini (`gemini-2.5-flash`) first, Groq (`openai/gpt-oss-120b`) as fallback. Falls back only if the primary fails before producing text. Rate-limited providers are skipped for their retry-after window.
+- Context: only the last 30 messages (about 24k characters) are sent, never the whole history.
+- App: streaming replies, stop button, Markdown with highlighted and copyable code blocks, copy response, conversation history with search, rename and delete, automatic session refresh.
+- Conversation list, rename and delete go straight from the app to Supabase (no Vercel invocations).
 
-Other screens are labelled placeholders for their stage.
+### Not yet built from the Chat spec
+
+File and image attachments, voice input, the model selector UI (AI Models screen), the Agent Mode toggle, and token usage totals. Token counts are stored per message; daily totals need the service-role key (Stage 7).
 
 ## Setup
 
 ### 1. Supabase
-1. Create a free project at supabase.com.
-2. Run `supabase/migrations/20261211000000_init.sql` in the SQL editor (or `supabase db push`).
-3. Auth settings: enable Email provider. Disable "Confirm email" if you want instant sign-in while testing.
-4. Copy the project URL and the **anon** key. The anon key is safe in the app; the **service role** key is not, and never goes in the app.
+1. Create or choose a Supabase project.
+2. Run the files in `supabase/migrations/` in order (SQL editor or `supabase db push`).
+3. Auth: enable the Email provider. Disable "Confirm email" for instant sign-in while testing.
+4. Copy the project URL and the **anon** key. The anon key is safe in the app; the **service role** key is not.
+
+> JARVIS shares the project's auth users with any other app in the same Supabase project.
 
 ### 2. Backend (Vercel)
 1. Import this repo into Vercel and set **Root Directory** to `backend`.
-2. Add the variables from `backend/.env.example` in the Vercel dashboard.
+2. Add the variables from `backend/.env.example` in the dashboard. Mark keys as **Sensitive**.
 3. Deploy, then open `/api/health`.
 
 ### 3. Android APK (GitHub Actions)
@@ -65,4 +68,4 @@ Local build: install Android Studio, open `android/`, and set `SUPABASE_URL`, `S
 - No secrets in the app or repo. Provider keys (Gemini, Groq, GitHub, Vercel) live only in backend environment variables.
 - Third-party tokens are stored encrypted server-side in `connected_accounts`; clients cannot read the token column.
 - Every table has RLS scoped to `auth.uid()`.
-- Free-tier only. Nothing in this project buys or upgrades a plan.
+- Free-tier only. Nothing in this project buys or upgrades a plan. Free provider keys have rate limits and daily quotas.
