@@ -2,7 +2,13 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "functions": {
-    "app/api/**/*.ts": {
+    "app/api/chat/**/*.ts": {
+      "maxDuration": 60
+    },
+    "app/api/health/**/*.ts": {
+      "maxDuration": 10
+    },
+    "app/api/me/**/*.ts": {
       "maxDuration": 10
     }
   }
