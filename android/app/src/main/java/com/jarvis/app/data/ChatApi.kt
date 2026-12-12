@@ -59,12 +59,17 @@ class ChatApi(private val auth: AuthRepository, baseClient: OkHttpClient) {
             val handle = currentCoroutineContext()[Job]?.invokeOnCompletion { call.cancel() }
             var retry = false
             try {
-                call.execute().use { resp ->
-                    when {
-                        resp.code == 401 && attempt == 0 -> retry = true
-                        !resp.isSuccessful -> emit(ChatEvent.Error(errorMessage(resp.body?.string().orEmpty(), resp.code)))
-                        else -> readEvents(resp)
+                val resp = call.execute()
+                try {
+                    if (resp.code == 401 && attempt == 0) {
+                        retry = true
+                    } else if (!resp.isSuccessful) {
+                        emit(ChatEvent.Error(errorMessage(resp.body?.string().orEmpty(), resp.code)))
+                    } else {
+                        readEvents(resp)
                     }
+                } finally {
+                    resp.close()
                 }
             } catch (e: IOException) {
                 if (!currentCoroutineContext().isActive) throw CancellationException("Cancelled")
