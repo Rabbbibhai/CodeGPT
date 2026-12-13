@@ -15,6 +15,10 @@ object Graph {
         private set
     lateinit var conversations: ConversationRepository
         private set
+    lateinit var memoryApi: MemoryApi
+        private set
+    lateinit var projects: ProjectRepository
+        private set
 
     @Synchronized
     fun init(context: Context) {
@@ -22,8 +26,11 @@ object Graph {
         val store = SessionStore(context.applicationContext)
         auth = AuthRepository(store)
         val base = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
+        val http = AuthedHttp(auth, base)
         chatApi = ChatApi(auth, base)
         conversations = ConversationRepository(auth, base)
+        memoryApi = MemoryApi(http)
+        projects = ProjectRepository(http)
         initialized = true
     }
 }
