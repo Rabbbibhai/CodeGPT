@@ -72,6 +72,10 @@ class MemoryApi(private val http: AuthedHttp) {
         http.exec { token -> Request.Builder().url(url).header("Authorization", "Bearer $token").delete().build() }
     }
 
+    // org.json turns a JSON null into the string "null", so nullable fields are checked explicitly.
+    private fun JSONObject.optText(name: String): String? =
+        if (isNull(name)) null else optString(name).ifBlank { null }
+
     private fun items(array: JSONArray?): List<MemoryItem> {
         if (array == null) return emptyList()
         return List(array.length()) { i ->
@@ -81,7 +85,7 @@ class MemoryApi(private val http: AuthedHttp) {
                 layer = o.optString("layer"),
                 kind = o.optString("kind", "note"),
                 text = o.optString("text"),
-                subject = o.optString("subject").ifBlank { null },
+                subject = o.optText("subject"),
                 importance = o.optInt("importance", 3),
             )
         }
@@ -97,11 +101,11 @@ class MemoryApi(private val http: AuthedHttp) {
                 name = o.optString("name"),
                 memory = mem?.let {
                     ProjectMemory(
-                        stack = it.optString("stack").ifBlank { null },
-                        arch = it.optString("arch").ifBlank { null },
-                        status = it.optString("status").ifBlank { null },
-                        deploy = it.optString("deploy").ifBlank { null },
-                        repo = it.optString("repo").ifBlank { null },
+                        stack = it.optText("stack"),
+                        arch = it.optText("arch"),
+                        status = it.optText("status"),
+                        deploy = it.optText("deploy"),
+                        repo = it.optText("repo"),
                         decisions = strings(it.optJSONArray("decisions")),
                         done = strings(it.optJSONArray("done")),
                         todo = strings(it.optJSONArray("todo")),
