@@ -56,6 +56,8 @@ import com.jarvis.app.BuildConfig
 import com.jarvis.app.ui.chat.ChatScreen
 import com.jarvis.app.ui.chat.ChatViewModel
 import com.jarvis.app.ui.chat.HistorySheet
+import com.jarvis.app.ui.memory.MemoryScreen
+import com.jarvis.app.ui.projects.ProjectsScreen
 import kotlinx.coroutines.launch
 
 enum class Destination(
@@ -74,6 +76,9 @@ enum class Destination(
     Memory("memory", "Memory", Icons.Filled.Psychology, "Inspect, edit and delete stored memories.", 3),
     Settings("settings", "Settings", Icons.Filled.Settings, "", 1),
 }
+
+// Destinations with a real screen. Everything else shows a labelled placeholder for its stage.
+private val IMPLEMENTED = setOf(Destination.Chat, Destination.Projects, Destination.Memory, Destination.Settings)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -156,9 +161,11 @@ fun JarvisApp(email: String?, onSignOut: () -> Unit) {
                 modifier = Modifier.padding(padding),
             ) {
                 composable(Destination.Chat.route) { ChatScreen(chatVm) }
+                composable(Destination.Projects.route) { ProjectsScreen() }
+                composable(Destination.Memory.route) { MemoryScreen() }
                 composable(Destination.Settings.route) { SettingsScreen(email, onSignOut) }
                 Destination.entries
-                    .filter { it != Destination.Chat && it != Destination.Settings }
+                    .filter { it !in IMPLEMENTED }
                     .forEach { d -> composable(d.route) { PlaceholderScreen(d) } }
             }
         }
