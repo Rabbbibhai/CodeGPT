@@ -10,6 +10,9 @@
     },
     "app/api/me/**/*.ts": {
       "maxDuration": 10
+    },
+    "app/api/memory/**/*.ts": {
+      "maxDuration": 10
     }
   }
 }
