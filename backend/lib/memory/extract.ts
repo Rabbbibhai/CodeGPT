@@ -21,6 +21,10 @@ Rules:
 - core: at most 3 durable facts about the user that apply to any project (preferred languages, workflow, standing instructions). "subject" is a short snake_case key for the topic (for example preferred_language) so a newer value replaces an older one.
 - archive: at most 5 useful facts or decisions from this conversation, as short self-contained sentences. importance is 1 to 5.
 - projects: only for names in the known project list. Omit fields with nothing new.
+  - set.stack: the languages, frameworks and libraries the project uses, as one short phrase (for example "Kotlin, Room, Hilt, Flask backend"). Always put technologies here, not in decisions.
+  - set.status: one line on the project's current state. set.arch: how it is structured. set.deploy: where it is deployed. set.repo: owner/repo.
+  - add.decisions: design choices that were made. add.todo: pending tasks. add.done: finished tasks. add.errors: known problems. add.files: important file paths.
+  - remove.todo or remove.errors: items that are now finished or fixed.
 - Keep repository names (owner/repo), file paths and identifiers exactly as written.
 - Never include API keys, tokens, passwords or other secrets.
 - Only record what the user said or what was clearly confirmed. If unsure, leave it out. Use empty arrays when there is nothing to record.`;
