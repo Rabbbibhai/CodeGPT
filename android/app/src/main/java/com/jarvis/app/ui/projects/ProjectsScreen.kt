@@ -18,10 +18,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -130,15 +132,19 @@ fun ProjectsScreen(vm: ProjectsViewModel = viewModel()) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                Text(
-                    "Mention a project by name in chat and JARVIS loads its memory automatically.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Mention a project by name in chat and JARVIS loads its memory automatically. Memory updates every few messages, then tap refresh.",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    IconButton(onClick = vm::load) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh") }
+                }
             }
             state.error?.let { message ->
                 item {
@@ -157,7 +163,7 @@ fun ProjectsScreen(vm: ProjectsViewModel = viewModel()) {
             }
             state.note?.let { message ->
                 item {
-                    Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
             }
             when {
@@ -286,6 +292,19 @@ fun ProjectsScreen(vm: ProjectsViewModel = viewModel()) {
     }
 }
 
+private fun memorySummary(memory: ProjectMemory?): String {
+    if (memory == null || memory.isEmpty) return "No memory yet"
+    val parts = mutableListOf<String>()
+    if (memory.stack != null) parts.add("stack")
+    if (memory.decisions.isNotEmpty()) parts.add("${memory.decisions.size} decisions")
+    if (memory.todo.isNotEmpty()) parts.add("${memory.todo.size} pending")
+    if (memory.done.isNotEmpty()) parts.add("${memory.done.size} done")
+    if (memory.errors.isNotEmpty()) parts.add("${memory.errors.size} errors")
+    if (listOf(memory.arch, memory.status, memory.deploy, memory.repo).any { it != null }) parts.add("details")
+    if (parts.isEmpty()) parts.add("saved")
+    return "Memory: " + parts.joinToString(" \u2022 ")
+}
+
 @Composable
 private fun ProjectCard(
     project: Project,
@@ -294,7 +313,9 @@ private fun ProjectCard(
     onClear: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    var expanded by remember(project.id) { mutableStateOf(false) }
+    val hasMemory = memory != null && !memory.isEmpty
+    // Opens by itself once memory exists, so what JARVIS learned is visible without hunting for it.
+    var expanded by remember(project.id, hasMemory) { mutableStateOf(hasMemory) }
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(12.dp),
@@ -310,6 +331,11 @@ private fun ProjectCard(
                     project.repo?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    Text(
+                        memorySummary(memory),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (hasMemory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 Icon(
                     if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
@@ -320,7 +346,7 @@ private fun ProjectCard(
                 Spacer(Modifier.height(10.dp))
                 if (memory == null || memory.isEmpty) {
                     Text(
-                        "No memory yet. It builds up as you chat about this project by name.",
+                        "It builds up as you chat about this project by name.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
