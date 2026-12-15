@@ -5,6 +5,9 @@
     "app/api/chat/**/*.ts": {
       "maxDuration": 60
     },
+    "app/api/github/**/*.ts": {
+      "maxDuration": 30
+    },
     "app/api/health/**/*.ts": {
       "maxDuration": 10
     },
