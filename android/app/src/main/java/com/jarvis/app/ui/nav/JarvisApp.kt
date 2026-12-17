@@ -56,6 +56,7 @@ import com.jarvis.app.BuildConfig
 import com.jarvis.app.ui.chat.ChatScreen
 import com.jarvis.app.ui.chat.ChatViewModel
 import com.jarvis.app.ui.chat.HistorySheet
+import com.jarvis.app.ui.github.GithubScreen
 import com.jarvis.app.ui.memory.MemoryScreen
 import com.jarvis.app.ui.projects.ProjectsScreen
 import kotlinx.coroutines.launch
@@ -78,7 +79,13 @@ enum class Destination(
 }
 
 // Destinations with a real screen. Everything else shows a labelled placeholder for its stage.
-private val IMPLEMENTED = setOf(Destination.Chat, Destination.Projects, Destination.Memory, Destination.Settings)
+private val IMPLEMENTED = setOf(
+    Destination.Chat,
+    Destination.Projects,
+    Destination.GitHub,
+    Destination.Memory,
+    Destination.Settings,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -162,6 +169,7 @@ fun JarvisApp(email: String?, onSignOut: () -> Unit) {
             ) {
                 composable(Destination.Chat.route) { ChatScreen(chatVm) }
                 composable(Destination.Projects.route) { ProjectsScreen() }
+                composable(Destination.GitHub.route) { GithubScreen() }
                 composable(Destination.Memory.route) { MemoryScreen() }
                 composable(Destination.Settings.route) { SettingsScreen(email, onSignOut) }
                 Destination.entries
