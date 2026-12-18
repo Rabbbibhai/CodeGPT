@@ -21,19 +21,36 @@ object Graph {
         private set
     lateinit var github: GithubApi
         private set
+    lateinit var agent: AgentApi
+        private set
 
     @Synchronized
     fun init(context: Context) {
         if (initialized) return
         val store = SessionStore(context.applicationContext)
         auth = AuthRepository(store)
-        val base = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
+        val base = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(30, TimeUnit.SECONDS)
+            .build()
+        // One agent step can run for up to a minute on the server (planning, writing files, fixing a build).
+        val long = base.newBuilder()
+            .readTimeout(75, TimeUnit.SECONDS)
+            .callTimeout(80, TimeUnit.SECONDS)
+            .build()
+        // Artifact downloads can be tens of megabytes.
+        val downloader = base.newBuilder()
+            .readTimeout(60, TimeUnit.SECONDS)
+            .callTimeout(0, TimeUnit.SECONDS)
+            .build()
         val http = AuthedHttp(auth, base)
         chatApi = ChatApi(auth, base)
         conversations = ConversationRepository(auth, base)
         memoryApi = MemoryApi(http)
         projects = ProjectRepository(http)
         github = GithubApi(http)
+        agent = AgentApi(AuthedHttp(auth, long), downloader)
         initialized = true
     }
 }
