@@ -69,6 +69,7 @@ export function toView(task: TaskRow, events: EventRow[], outcome?: StepOutcome)
     files: plan ? plan.files.map((f) => ({ path: f.path, purpose: f.purpose, done: Boolean(f.done) })) : [],
     pendingFiles: plan ? plan.pending.map((f) => ({ path: f.path, chars: f.content.length })) : [],
     overwrites: plan?.overwrites ?? [],
+    build: plan ? { runId: plan.build.runId ?? null, artifactId: plan.build.artifactId ?? null } : null,
     attempt: plan?.build.attempt ?? 1,
     retryCount: task.retry_count,
     maxRetries: task.max_retries,
