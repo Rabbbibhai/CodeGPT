@@ -17,11 +17,13 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -39,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +56,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.jarvis.app.BuildConfig
+import com.jarvis.app.ui.agent.AgentScreen
+import com.jarvis.app.ui.agent.AgentViewModel
 import com.jarvis.app.ui.chat.ChatScreen
 import com.jarvis.app.ui.chat.ChatViewModel
 import com.jarvis.app.ui.chat.HistorySheet
@@ -96,11 +101,16 @@ fun JarvisApp(email: String?, onSignOut: () -> Unit) {
     val backStack by nav.currentBackStackEntryAsState()
     val current = Destination.entries.firstOrNull { it.route == backStack?.destination?.route } ?: Destination.Chat
 
-    // Activity-scoped so the conversation survives navigation and rotation.
+    // Activity-scoped so conversations and running tasks survive navigation and rotation.
     val chatVm: ChatViewModel = viewModel()
+    val agentVm: AgentViewModel = viewModel()
     val chatState by chatVm.state.collectAsState()
     var showHistory by remember { mutableStateOf(false) }
-    LaunchedEffect(email) { chatVm.bindUser(email) }
+    var agentMode by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(email) {
+        chatVm.bindUser(email)
+        agentVm.bindUser(email)
+    }
 
     ModalNavigationDrawer(
         drawerState = drawer,
@@ -136,7 +146,11 @@ fun JarvisApp(email: String?, onSignOut: () -> Unit) {
                 TopAppBar(
                     title = {
                         Text(
-                            if (current == Destination.Chat) chatState.title else current.label,
+                            when {
+                                current != Destination.Chat -> current.label
+                                agentMode -> "Agent"
+                                else -> chatState.title
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -148,14 +162,23 @@ fun JarvisApp(email: String?, onSignOut: () -> Unit) {
                     },
                     actions = {
                         if (current == Destination.Chat) {
-                            IconButton(onClick = {
-                                chatVm.refreshList()
-                                showHistory = true
-                            }) {
-                                Icon(Icons.Filled.History, contentDescription = "Conversation history")
+                            IconToggleButton(checked = agentMode, onCheckedChange = { agentMode = it }) {
+                                Icon(
+                                    Icons.Filled.SmartToy,
+                                    contentDescription = if (agentMode) "Agent mode on" else "Agent mode off",
+                                    tint = if (agentMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                            IconButton(onClick = { chatVm.newChat() }) {
-                                Icon(Icons.Filled.Add, contentDescription = "New chat")
+                            if (!agentMode) {
+                                IconButton(onClick = {
+                                    chatVm.refreshList()
+                                    showHistory = true
+                                }) {
+                                    Icon(Icons.Filled.History, contentDescription = "Conversation history")
+                                }
+                                IconButton(onClick = { chatVm.newChat() }) {
+                                    Icon(Icons.Filled.Add, contentDescription = "New chat")
+                                }
                             }
                         }
                     },
@@ -167,7 +190,9 @@ fun JarvisApp(email: String?, onSignOut: () -> Unit) {
                 startDestination = Destination.Chat.route,
                 modifier = Modifier.padding(padding),
             ) {
-                composable(Destination.Chat.route) { ChatScreen(chatVm) }
+                composable(Destination.Chat.route) {
+                    if (agentMode) AgentScreen(agentVm) else ChatScreen(chatVm)
+                }
                 composable(Destination.Projects.route) { ProjectsScreen() }
                 composable(Destination.GitHub.route) { GithubScreen() }
                 composable(Destination.Memory.route) { MemoryScreen() }
@@ -179,7 +204,7 @@ fun JarvisApp(email: String?, onSignOut: () -> Unit) {
         }
     }
 
-    if (showHistory) {
+    if (showHistory && !agentMode) {
         HistorySheet(vm = chatVm, onDismiss = { showHistory = false })
     }
 }
