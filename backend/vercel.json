@@ -19,6 +19,9 @@
     },
     "app/api/memory/**/*.ts": {
       "maxDuration": 10
+    },
+    "app/api/models/**/*.ts": {
+      "maxDuration": 20
     }
   }
 }
