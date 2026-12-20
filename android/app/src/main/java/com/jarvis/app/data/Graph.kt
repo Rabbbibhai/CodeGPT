@@ -23,6 +23,8 @@ object Graph {
         private set
     lateinit var agent: AgentApi
         private set
+    lateinit var models: ModelsApi
+        private set
 
     @Synchronized
     fun init(context: Context) {
@@ -51,6 +53,7 @@ object Graph {
         projects = ProjectRepository(http)
         github = GithubApi(http)
         agent = AgentApi(AuthedHttp(auth, long), downloader)
+        models = ModelsApi(http)
         initialized = true
     }
 }
