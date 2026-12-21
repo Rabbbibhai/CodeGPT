@@ -63,6 +63,7 @@ import com.jarvis.app.ui.chat.ChatViewModel
 import com.jarvis.app.ui.chat.HistorySheet
 import com.jarvis.app.ui.github.GithubScreen
 import com.jarvis.app.ui.memory.MemoryScreen
+import com.jarvis.app.ui.models.ModelsScreen
 import com.jarvis.app.ui.projects.ProjectsScreen
 import kotlinx.coroutines.launch
 
@@ -88,6 +89,7 @@ private val IMPLEMENTED = setOf(
     Destination.Chat,
     Destination.Projects,
     Destination.GitHub,
+    Destination.Models,
     Destination.Memory,
     Destination.Settings,
 )
@@ -195,6 +197,7 @@ fun JarvisApp(email: String?, onSignOut: () -> Unit) {
                 }
                 composable(Destination.Projects.route) { ProjectsScreen() }
                 composable(Destination.GitHub.route) { GithubScreen() }
+                composable(Destination.Models.route) { ModelsScreen() }
                 composable(Destination.Memory.route) { MemoryScreen() }
                 composable(Destination.Settings.route) { SettingsScreen(email, onSignOut) }
                 Destination.entries
