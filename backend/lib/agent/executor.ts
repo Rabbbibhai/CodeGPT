@@ -40,6 +40,8 @@ const MAX_PENDING_CHARS = 400_000;
 const LOCK_MS = 58_000;
 const MAX_ERRORS = 3;
 const BUILD_TIMEOUT_MS = 40 * 60_000;
+/** Even with repeated approvals, a task never makes more than this many automatic fixes. */
+const HARD_RETRY_CAP = 15;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const nowIso = () => new Date().toISOString();
@@ -94,6 +96,8 @@ export async function startTask(
       memoryText: memory.text,
       repos: repos.map((r) => ({ fullName: r.fullName, description: r.description, defaultBranch: r.defaultBranch })),
     });
+    // Each "keep trying" approval later grants this many more fix attempts (at least 1).
+    plan.retryRound = Math.max(1, input.maxRetries);
     const saved = await updateTask(ctx.db, task, { plan, status: "awaiting_approval" });
     if (!saved) throw new Error("The task changed while it was being planned.");
     await note(ctx, saved, "plan", `Plan ready: ${plan.summary}`);
@@ -106,16 +110,38 @@ export async function startTask(
   }
 }
 
-export async function approve(ctx: AgentCtx, task: TaskRow, gate: "plan" | "changes"): Promise<TaskRow> {
+export type Gate = "plan" | "changes" | "retry";
+
+export async function approve(ctx: AgentCtx, task: TaskRow, gate: Gate): Promise<TaskRow> {
   const plan = task.plan;
   if (!plan || task.status !== "awaiting_approval") throw new HttpError(409, "This task is not waiting for approval.");
-  const expected = gate === "plan" ? "plan_approval" : "changes_approval";
+  const expected = gate === "plan" ? "plan_approval" : gate === "changes" ? "changes_approval" : "retry_approval";
   if (plan.phase !== expected) throw new HttpError(409, "This approval is no longer needed.");
+
   const next = structuredClone(plan);
-  next.phase = gate === "plan" ? "generating" : "committing";
-  const saved = await updateTask(ctx.db, task, { plan: next, status: "running" });
+  const patch: TaskPatch = { status: "running" };
+  let message: string;
+  if (gate === "plan") {
+    next.phase = "generating";
+    message = "Plan approved.";
+  } else if (gate === "changes") {
+    next.phase = "committing";
+    message = "Changes approved. Committing to GitHub.";
+  } else {
+    const granted = Math.min(task.max_retries + (plan.retryRound ?? 3), HARD_RETRY_CAP);
+    if (granted <= task.retry_count) {
+      throw new HttpError(409, `The maximum of ${HARD_RETRY_CAP} automatic fix attempts has been reached.`);
+    }
+    next.phase = "fixing";
+    next.errorCount = 0;
+    patch.max_retries = granted;
+    message = `Continuing: ${granted - task.retry_count} more fix attempt(s) allowed.`;
+  }
+  patch.plan = next;
+
+  const saved = await updateTask(ctx.db, task, patch);
   if (!saved) throw new HttpError(409, "The task changed. Reload it and try again.");
-  await note(ctx, task, "approval", gate === "plan" ? "Plan approved." : "Changes approved. Committing to GitHub.");
+  await note(ctx, task, "approval", message);
   return saved;
 }
 
@@ -137,7 +163,7 @@ export async function cancel(ctx: AgentCtx, input: TaskRow): Promise<TaskRow> {
         const [owner, repo] = plan.repo.fullName.split("/");
         await gh(ctx.token, `/repos/${owner}/${repo}/actions/runs/${plan.build.runId}/cancel`, { method: "POST" }).catch(() => undefined);
       }
-      await note(ctx, saved, "cancel", "Cancelled by you.");
+      await note(ctx, saved, "cancel", "Stopped by you.");
       return saved;
     }
     task = await getTask(ctx.db, input.id); // changed underneath us (a step was saving); try once more
@@ -456,8 +482,21 @@ async function build(ctx: AgentCtx, task: TaskRow, plan: AgentPlan, patch: TaskP
   const verdict = run.conclusion ?? "failed";
   await note(ctx, task, "build", `Build attempt ${b.attempt} ${verdict}`);
   if (verdict === "cancelled") throw new FatalError("The build was cancelled on GitHub.");
+
   if (b.attempt > task.max_retries) {
-    throw new FatalError(`The build still fails after ${task.max_retries} automatic fix attempt(s). See the run on GitHub for details.`);
+    if (task.retry_count >= HARD_RETRY_CAP) {
+      throw new FatalError(`The build still fails after the maximum of ${HARD_RETRY_CAP} automatic fix attempts.`);
+    }
+    // Out of attempts: ask the user instead of giving up.
+    plan.phase = "retry_approval";
+    patch.status = "awaiting_approval";
+    await note(
+      ctx,
+      task,
+      "approval",
+      `The build still fails after ${task.retry_count} fix attempt(s). Waiting for you to decide whether to keep trying.`,
+    );
+    return { next: "approval" };
   }
   plan.phase = "fixing";
   return { next: "continue" };
@@ -560,7 +599,7 @@ async function fix(ctx: AgentCtx, task: TaskRow, plan: AgentPlan, patch: TaskPat
     ctx,
     task,
     "fix",
-    `Fix ${plan.build.attempt} of ${task.max_retries}: ${parsed.diagnosis || "repaired the build"}. Changed ${parsed.files.map((f) => f.path).join(", ")}`,
+    `Fix ${plan.build.attempt} (limit ${task.max_retries}): ${parsed.diagnosis || "repaired the build"}. Changed ${parsed.files.map((f) => f.path).join(", ")}`,
   );
 
   patch.retry_count = plan.build.attempt;
