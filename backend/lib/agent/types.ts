@@ -7,6 +7,7 @@ export type Phase =
   | "committing"
   | "building"
   | "fixing"
+  | "retry_approval"
   | "verifying"
   | "done";
 
@@ -52,6 +53,8 @@ export interface AgentPlan {
   committedPaths: string[];
   prNumber?: number;
   errorCount?: number;
+  /** How many more fix attempts each "keep trying" approval grants. */
+  retryRound?: number;
   lockUntil?: number;
 }
 
@@ -73,7 +76,7 @@ export interface TaskRow {
 }
 
 export type TaskPatch = Partial<
-  Pick<TaskRow, "status" | "plan" | "retry_count" | "result_summary" | "error_summary" | "finished_at">
+  Pick<TaskRow, "status" | "plan" | "retry_count" | "max_retries" | "result_summary" | "error_summary" | "finished_at">
 >;
 
 export interface StepOutcome {
