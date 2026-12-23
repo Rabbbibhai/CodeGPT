@@ -23,8 +23,11 @@ function stepDefs(plan: AgentPlan, task: TaskRow): StepDef[] {
     defs.push({ key: "building", title: "Build on GitHub Actions", detail: `Attempt ${plan.build.attempt}` });
     defs.push({
       key: "fixing",
-      title: `Fix build failures (up to ${task.max_retries})`,
-      detail: `${task.retry_count} fix attempt(s) used`,
+      title: `Fix build failures (${task.retry_count} used, limit ${task.max_retries})`,
+      detail:
+        plan.phase === "retry_approval"
+          ? "Waiting for you to decide whether to keep trying."
+          : `${task.retry_count} fix attempt(s) used`,
     });
   }
   defs.push({ key: "verifying", title: "Verify the result", detail: "Checks the build and the artifact on GitHub." });
@@ -34,7 +37,9 @@ function stepDefs(plan: AgentPlan, task: TaskRow): StepDef[] {
 function currentIndex(defs: StepDef[], plan: AgentPlan, task: TaskRow): number {
   if (task.status === "succeeded") return defs.length;
   const indexOf = (phase: Phase) => defs.findIndex((d) => d.key === phase);
-  if (plan.phase !== "done") return Math.max(0, indexOf(plan.phase));
+  // The retry question is part of the fix step.
+  const phase: Phase = plan.phase === "retry_approval" ? "fixing" : plan.phase;
+  if (phase !== "done") return Math.max(0, indexOf(phase));
   // A failed task has phase "done"; work out where it stopped from what already happened.
   if (plan.commits.length > 0) return Math.max(0, indexOf(plan.kind === "custom" ? "verifying" : "building"));
   if (plan.files.every((f) => f.done)) return Math.max(0, indexOf("committing"));
@@ -73,6 +78,7 @@ export function toView(task: TaskRow, events: EventRow[], outcome?: StepOutcome)
     attempt: plan?.build.attempt ?? 1,
     retryCount: task.retry_count,
     maxRetries: task.max_retries,
+    retryRound: plan?.retryRound ?? 3,
     resultSummary: task.result_summary,
     errorSummary: task.error_summary,
     events,
