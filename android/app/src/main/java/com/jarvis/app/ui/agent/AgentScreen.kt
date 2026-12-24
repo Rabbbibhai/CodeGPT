@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -187,6 +186,7 @@ private fun TaskDetail(vm: AgentViewModel, state: AgentUiState, task: AgentTask)
 
         if (task.status == "awaiting_approval" && task.phase == "plan_approval") item { PlanGate(vm, state, task) }
         if (task.status == "awaiting_approval" && task.phase == "changes_approval") item { ChangesGate(vm, state, task) }
+        if (task.status == "awaiting_approval" && task.phase == "retry_approval") item { RetryGate(vm, state, task) }
         if (task.status == "running") item { RunningCard(vm, state, task) }
         if (task.status == "succeeded") {
             item {
@@ -210,7 +210,7 @@ private fun TaskDetail(vm: AgentViewModel, state: AgentUiState, task: AgentTask)
                 }
             }
         }
-        if (task.status == "cancelled") item { Panel("Cancelled") { Text("This task was cancelled.", style = MaterialTheme.typography.bodySmall) } }
+        if (task.status == "cancelled") item { Panel("Stopped") { Text("This task was stopped. Anything already committed stays in your repository.", style = MaterialTheme.typography.bodySmall) } }
 
         if (task.steps.isNotEmpty()) {
             item {
@@ -341,6 +341,28 @@ private fun ChangesGate(vm: AgentViewModel, state: AgentUiState, task: AgentTask
 }
 
 @Composable
+private fun RetryGate(vm: AgentViewModel, state: AgentUiState, task: AgentTask) {
+    Panel("The build still fails") {
+        Text(
+            "JARVIS has made ${task.retryCount} automatic fix attempt(s) and the build is still failing. Do you want it to keep trying?",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        task.events.lastOrNull { it.kind == "fix" }?.let {
+            Text("Last fix: ${it.summary}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(
+            "Each attempt uses some of your free AI quota and GitHub Actions minutes. JARVIS stops for good after 15 fix attempts in total.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { vm.approve("retry") }, enabled = !state.busy) { Text("Keep trying") }
+            OutlinedButton(onClick = vm::cancel, enabled = !state.busy) { Text("Stop here") }
+        }
+    }
+}
+
+@Composable
 private fun RunningCard(vm: AgentViewModel, state: AgentUiState, task: AgentTask) {
     Panel("Working") {
         if (state.running) {
@@ -439,7 +461,7 @@ private fun statusLabel(status: String): String = when (status) {
     "planning" -> "Planning"
     "succeeded" -> "Succeeded"
     "failed" -> "Failed"
-    "cancelled" -> "Cancelled"
+    "cancelled" -> "Stopped"
     else -> status
 }
 
