@@ -134,7 +134,9 @@ async function handle(req: Request, route: Ctx, method: string): Promise<Respons
     if ((p = match(segs, "tasks/:id/approve")) && method === "POST") {
       if (!UUID.test(p.id)) throw new HttpError(400, "Invalid task id");
       const body = await readBody(req);
-      if (body.gate !== "plan" && body.gate !== "changes") throw new HttpError(400, "gate must be plan or changes");
+      if (body.gate !== "plan" && body.gate !== "changes" && body.gate !== "retry") {
+        throw new HttpError(400, "gate must be plan, changes or retry");
+      }
       const task = await getTask(db, p.id);
       if (!task) throw new HttpError(404, "Task not found");
       const updated = await approve({ ...(await context()) }, task, body.gate);
