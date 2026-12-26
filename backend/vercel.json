@@ -22,6 +22,9 @@
     },
     "app/api/models/**/*.ts": {
       "maxDuration": 20
+    },
+    "app/api/vercel/**/*.ts": {
+      "maxDuration": 30
     }
   }
 }
