@@ -25,6 +25,8 @@ object Graph {
         private set
     lateinit var models: ModelsApi
         private set
+    lateinit var vercel: VercelApi
+        private set
 
     @Synchronized
     fun init(context: Context) {
@@ -54,6 +56,7 @@ object Graph {
         github = GithubApi(http)
         agent = AgentApi(AuthedHttp(auth, long), downloader)
         models = ModelsApi(http)
+        vercel = VercelApi(http)
         initialized = true
     }
 }
